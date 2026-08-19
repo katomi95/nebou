@@ -1,0 +1,20 @@
+# OS / エディタ
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.vscode/
+.idea/
+
+# 秘密情報
+.env
+.env.*
+*.pem
+*.key
+
+# 一時ファイル
+*.log
+*.tmp
+node_modules/
+
+# ※ index.html はWeb公開用の成果物なので除外しない

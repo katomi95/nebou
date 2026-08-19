@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>寝坊した</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{width:100%;height:100%;background:#05070b;overflow:hidden;
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","YuGothic",Meiryo,system-ui,sans-serif;
+    color:#e9e6de;-webkit-user-select:none;user-select:none;}
+  #stage{position:fixed;inset:0;overflow:hidden;}
+  #wrap{position:absolute;left:50%;top:50%;width:960px;height:540px;
+        transform:translate(-50%,-50%);transform-origin:50% 50%;
+        background:#0b0e14;overflow:hidden;box-shadow:0 0 3em rgba(0,0,0,.9);font-size:16px;}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
+  #ui{position:absolute;inset:0;pointer-events:none;font-size:1em;}
+  .hide{display:none !important;}
+
+  /* ---- hotspots ---- */
+  .spot{position:absolute;pointer-events:auto;cursor:pointer;border:1px solid rgba(255,255,255,.10);
+        border-radius:.35em;background:rgba(255,255,255,.02);transition:background .12s,border-color .12s;}
+  .spot .lb{position:absolute;left:50%;top:-.15em;transform:translate(-50%,-100%);
+        font-size:.72em;letter-spacing:.12em;white-space:nowrap;opacity:.62;
+        text-shadow:0 .1em .3em rgba(0,0,0,.9);}
+  .spot:hover,.spot.on{background:rgba(255,214,140,.10);border-color:rgba(255,214,140,.45);}
+  .spot:hover .lb,.spot.on .lb{opacity:1;color:#ffd88c;}
+  .spot.door{border-color:rgba(224,80,60,.35);}
+  .spot.door:hover{background:rgba(224,80,60,.16);border-color:rgba(224,80,60,.8);}
+  .spot.door:hover .lb{color:#ff9c8c;}
+  .spot .dot{position:absolute;left:50%;top:50%;width:.5em;height:.5em;margin:-.25em 0 0 -.25em;
+        border-radius:50%;background:rgba(255,214,140,.55);animation:bl 1.6s ease-in-out infinite;}
+  @keyframes bl{0%,100%{opacity:.25;}50%{opacity:.9;}}
+
+  /* ---- hud ---- */
+  #hudL{position:absolute;left:1.1em;top:.8em;}
+  #hudL .day{font-size:.82em;letter-spacing:.28em;opacity:.68;}
+  #clock{font-size:3.6em;font-weight:800;line-height:1;letter-spacing:.02em;
+         font-variant-numeric:tabular-nums;text-shadow:0 .06em .3em rgba(0,0,0,.8);}
+  #clock.warn{color:#ff5a44;text-shadow:0 0 .5em rgba(255,60,40,.75);}
+  #clock.blink{animation:bk .5s steps(1,end) infinite;}
+  @keyframes bk{0%,100%{opacity:1;}50%{opacity:.35;}}
+  #hudR{position:absolute;right:1.1em;top:.9em;text-align:right;}
+  #hudR .k{font-size:.72em;letter-spacing:.2em;opacity:.6;}
+  #left{font-size:1.85em;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;}
+  #left.warn{color:#ff5a44;}
+  #hudR .sub{font-size:.74em;opacity:.62;letter-spacing:.08em;margin-top:.2em;}
+
+  /* ---- bag ---- */
+  #bag{position:absolute;left:50%;transform:translateX(-50%);top:1.15em;display:flex;flex-wrap:wrap;
+       gap:.35em;max-width:30em;justify-content:center;}
+  #bag i{font-style:normal;font-size:.7em;letter-spacing:.14em;padding:.32em .6em;border-radius:.25em;
+         background:rgba(233,230,222,.13);border:1px solid rgba(233,230,222,.22);}
+  #bag i.new{background:rgba(255,214,140,.3);border-color:rgba(255,214,140,.7);color:#fff;}
+
+  /* ---- action panel ---- */
+  #panel{position:absolute;left:0;right:0;bottom:0;height:4.8em;pointer-events:auto;
+         display:flex;align-items:center;gap:.7em;padding:0 .7em;
+         background:linear-gradient(180deg,rgba(8,11,17,.72),rgba(8,11,17,.96));
+         border-top:1px solid rgba(255,255,255,.13);}
+  #panel.busy{opacity:.35;pointer-events:none;}
+  #panel .ttl{font-size:.74em;letter-spacing:.18em;opacity:.65;width:5.4em;flex:none;
+              text-align:center;line-height:1.3;}
+  #panel .row{display:flex;flex-wrap:wrap;gap:.35em;flex:1;align-items:center;}
+  .act{pointer-events:auto;cursor:pointer;font-family:inherit;color:#e9e6de;font-size:.86em;
+       padding:.5em .8em;border-radius:.3em;border:1px solid rgba(255,255,255,.2);
+       background:rgba(255,255,255,.06);letter-spacing:.04em;white-space:nowrap;}
+  .act:hover{background:rgba(255,214,140,.18);border-color:rgba(255,214,140,.6);}
+  .act:active{transform:translateY(.08em);}
+  .act b{font-weight:700;}
+  .act u{text-decoration:none;opacity:.55;font-size:.86em;margin-left:.5em;}
+  .act.item{border-color:rgba(140,210,255,.4);}
+  .act.item:hover{background:rgba(140,210,255,.18);}
+  .act.done{opacity:.32;pointer-events:none;}
+  .act.warn{border-color:rgba(224,80,60,.55);}
+  #panel .side{display:flex;gap:.4em;flex:none;}
+
+  /* ---- progress ---- */
+  #act{position:absolute;left:50%;bottom:6.4em;transform:translateX(-50%);text-align:center;width:20em;}
+  #act .t{font-size:1.15em;font-weight:700;letter-spacing:.1em;text-shadow:0 .1em .4em #000;}
+  #act .bar{margin-top:.45em;height:.32em;background:rgba(255,255,255,.16);border-radius:.2em;overflow:hidden;}
+  #act .bar i{display:block;height:100%;width:0;background:#ffd88c;}
+
+  /* ---- phone button ---- */
+  #phone{pointer-events:auto;cursor:pointer;flex:none;
+         font-size:.78em;letter-spacing:.12em;padding:.5em .8em;border-radius:.3em;
+         border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);}
+  #phone:hover{background:rgba(255,214,140,.2);border-color:rgba(255,214,140,.7);}
+  #phone.alert{border-color:#ffd88c;color:#ffd88c;animation:pl 1.1s ease-in-out infinite;}
+  @keyframes pl{0%,100%{box-shadow:0 0 0 rgba(255,214,140,0);}50%{box-shadow:0 0 .9em rgba(255,214,140,.75);}}
+
+  /* ---- overlays ---- */
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+          justify-content:center;text-align:center;padding:2em;pointer-events:auto;}
+  #vig{position:absolute;inset:0;pointer-events:none;opacity:0;
+       background:radial-gradient(ellipse at center,rgba(255,0,0,0) 45%,rgba(190,20,10,.55) 100%);}
+
+  #s-title{background:linear-gradient(180deg,#161c26 0%,#0a0d13 100%);}
+  #s-title h1{font-size:5.2em;font-weight:800;letter-spacing:.22em;text-indent:.22em;}
+  #s-title .tc{font-size:2.4em;font-weight:700;margin-top:.35em;font-variant-numeric:tabular-nums;color:#ffd88c;}
+  #s-title .ts{font-size:.85em;letter-spacing:.2em;opacity:.6;margin-top:.4em;}
+  .btn{pointer-events:auto;cursor:pointer;font-family:inherit;font-weight:700;font-size:1.3em;
+       letter-spacing:.24em;text-indent:.24em;padding:.65em 2.2em;border:none;border-radius:.25em;
+       background:#e9e6de;color:#12161e;box-shadow:0 .16em 0 #8f8d86;}
+  .btn:active{transform:translateY(.1em);box-shadow:0 .06em 0 #8f8d86;}
+  .btn.sub{background:transparent;color:#e9e6de;border:1px solid rgba(255,255,255,.3);box-shadow:none;font-size:.9em;}
+  #s-title .btn{margin-top:2.2em;}
+  #s-title .note{margin-top:1.6em;font-size:.78em;line-height:2;opacity:.5;letter-spacing:.06em;}
+
+  #s-brief{background:rgba(6,8,12,.94);}
+  #s-brief .d{font-size:1em;letter-spacing:.4em;opacity:.6;}
+  #s-brief h2{font-size:3.2em;font-weight:800;letter-spacing:.14em;margin:.15em 0 .7em;}
+  #s-brief .lines{font-size:1.05em;line-height:2.1;letter-spacing:.06em;opacity:.9;}
+  #s-brief .lines em{font-style:normal;color:#ffd88c;}
+  #s-brief .go{margin-top:2em;font-size:.8em;letter-spacing:.24em;opacity:.5;}
+
+  #s-scene{background:#05070a;justify-content:center;}
+  #s-scene .ln{font-size:1.7em;line-height:1.9;letter-spacing:.08em;font-weight:600;opacity:0;
+       animation:fu .28s ease forwards;text-shadow:0 .1em .5em #000;}
+  #s-scene .ln.dim{opacity:.4;animation:none;font-size:1.25em;font-weight:400;}
+  #s-scene .ln.big{font-size:2.8em;font-weight:800;letter-spacing:.16em;color:#ff6a52;}
+  #s-scene .ln.ok{color:#ffd88c;}
+  @keyframes fu{from{opacity:0;transform:translateY(.4em);}to{opacity:1;transform:none;}}
+  #s-scene .where{position:absolute;top:2.2em;font-size:.85em;letter-spacing:.4em;opacity:.45;}
+  #s-scene .tm{position:absolute;top:4.2em;font-size:2.2em;font-weight:700;opacity:.75;font-variant-numeric:tabular-nums;}
+  #s-scene .choices{margin-top:1.8em;display:flex;flex-wrap:wrap;gap:.6em;justify-content:center;}
+  #s-scene .tap{position:absolute;bottom:1.6em;font-size:.7em;letter-spacing:.2em;opacity:.35;}
+
+  #s-res{background:linear-gradient(180deg,#141a24 0%,#0a0d13 100%);}
+  #s-res .rt{font-size:.9em;letter-spacing:.5em;opacity:.55;margin-bottom:1.1em;}
+  #s-res table{border-collapse:collapse;font-size:1em;}
+  #s-res td{padding:.3em 1em;letter-spacing:.08em;}
+  #s-res td.k{text-align:right;opacity:.55;font-size:.85em;}
+  #s-res td.v{text-align:left;font-weight:700;}
+  #s-res .cm{margin-top:1.6em;font-size:1.25em;line-height:1.9;letter-spacing:.06em;}
+  #s-res .btns{margin-top:1.8em;display:flex;gap:.8em;align-items:center;}
+  .gA{color:#ffd88c;} .gB{color:#cfe6a0;} .gC{color:#e9e6de;} .gD{color:#e0a06a;} .gE{color:#ff6a52;}
+
+  #s-over{background:#05070a;}
+  #s-over .big{font-size:3.4em;font-weight:800;letter-spacing:.3em;text-indent:.3em;color:#ff6a52;margin-bottom:.5em;}
+  #s-over .l{font-size:1.15em;line-height:2;opacity:.8;}
+  #s-over .btn{margin-top:2em;}
+
+  #mute{pointer-events:auto;cursor:pointer;font-size:.68em;flex:none;
+        padding:.5em .7em;border:1px solid rgba(255,255,255,.22);border-radius:.3em;
+        background:rgba(0,0,0,.3);letter-spacing:.1em;opacity:.75;}
+  #toast{position:absolute;left:50%;top:7.4em;transform:translateX(-50%);
+         font-size:1em;letter-spacing:.08em;padding:.5em 1em;border-radius:.3em;
+         background:rgba(0,0,0,.72);border:1px solid rgba(255,214,140,.45);color:#ffd88c;
+         opacity:0;transition:opacity .2s;white-space:nowrap;}
+  #toast.on{opacity:1;}
+  #fade{position:absolute;inset:0;background:#05070a;opacity:0;pointer-events:none;transition:opacity .5s;}
+  #fade.on{opacity:1;}
+</style>
+</head>
+<body>
+<div id="stage"><div id="wrap">
+  <canvas id="cv"></canvas>
+  <div id="ui">
+    <div id="spots"></div>
+    <div id="vig"></div>
+
+    <div id="hudL" class="hide">
+      <div class="day" id="hud-day">DAY 1</div>
+      <div id="clock">7:52</div>
+    </div>
+    <div id="hudR" class="hide">
+      <div class="k" id="left-k">始業まで</div>
+      <div id="left">1:08:00</div>
+      <div class="sub" id="left-sub">通勤 38分</div>
+    </div>
+
+    <div id="bag" class="hide"></div>
+    <div id="toast"></div>
+
+    <div id="panel" class="hide">
+      <div class="ttl" id="panel-ttl">机</div>
+      <div class="row" id="panel-row"></div>
+      <div class="side">
+        <div id="phone" class="hide">スマホ</div>
+        <div id="mute">♪ ON</div>
+      </div>
+    </div>
+
+    <div id="act" class="hide">
+      <div class="t" id="act-t">顔を洗う</div>
+      <div class="bar"><i id="act-b"></i></div>
+    </div>
+
+    <div class="screen" id="s-brief">
+      <div class="d" id="br-d">DAY 1</div>
+      <h2 id="br-t">普通の朝</h2>
+      <div class="lines" id="br-l"></div>
+      <div class="go">TAP / CLICK</div>
+    </div>
+
+    <div class="screen hide" id="s-scene">
+      <div class="where" id="sc-w"></div>
+      <div class="tm" id="sc-t"></div>
+      <div id="sc-lines"></div>
+      <div class="choices hide" id="sc-c"></div>
+      <div class="tap" id="sc-tap">TAP</div>
+    </div>
+
+    <div class="screen hide" id="s-res">
+      <div class="rt">R E S U L T</div>
+      <table><tbody id="res-b"></tbody></table>
+      <div class="cm" id="res-c"></div>
+      <div class="btns" id="res-btns"></div>
+    </div>
+
+    <div class="screen hide" id="s-over">
+      <div class="big" id="ov-big">GAME OVER</div>
+      <div class="l" id="ov-l"></div>
+      <button class="btn" id="ov-retry">RETRY</button>
+    </div>
+
+    <div class="screen" id="s-title">
+      <h1>寝坊した</h1>
+      <div class="tc" id="ti-c">8:17</div>
+      <div class="ts">始業 9:00</div>
+      <button class="btn" id="btn-start">START</button>
+      <div class="note">
+        クリック / タップだけで遊べます。<br>
+        急げ。でも、急ぎすぎるな。
+      </div>
+    </div>
+
+    <div id="fade"></div>
+  </div>
+</div></div>
+<script>
+(function(){
+"use strict";
+const W=960,H=540;
+const cv=document.getElementById('cv'), g=cv.getContext('2d');
+const wrap=document.getElementById('wrap');
+const $=(id)=>document.getElementById(id);
+const el={
+  spots:$('spots'), vig:$('vig'), hudL:$('hudL'), hudR:$('hudR'), day:$('hud-day'), clock:$('clock'),
+  left:$('left'), leftK:$('left-k'), leftSub:$('left-sub'), bag:$('bag'), phone:$('phone'),
+  panel:$('panel'), panelT:$('panel-ttl'), panelR:$('panel-row'), act:$('act'), actT:$('act-t'), actB:$('act-b'),
+  brief:$('s-brief'), brD:$('br-d'), brT:$('br-t'), brL:$('br-l'),
+  scene:$('s-scene'), scW:$('sc-w'), scT:$('sc-t'), scL:$('sc-lines'), scC:$('sc-c'), scTap:$('sc-tap'),
+  res:$('s-res'), resB:$('res-b'), resC:$('res-c'), resBtns:$('res-btns'),
+  over:$('s-over'), ovBig:$('ov-big'), ovL:$('ov-l'), ovRetry:$('ov-retry'),
+  title:$('s-title'), tiC:$('ti-c'), start:$('btn-start'), mute:$('mute'), toast:$('toast'), fade:$('fade')
+};
+
+/* ---------- resize ---------- */
+function resize(){
+  const vw=window.innerWidth, vh=window.innerHeight;
+  const portrait=vh>vw*1.06;
+  const aw=portrait?vh:vw, ah=portrait?vw:vh;
+  const w=Math.min(aw, ah*W/H), h=w*H/W;
+  wrap.style.width=w+'px'; wrap.style.height=h+'px';
+  wrap.style.transform='translate(-50%,-50%)'+(portrait?' rotate(90deg)':'');
+  wrap.style.fontSize=(w/W*16)+'px';
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const cw=Math.round(W*dpr), ch=Math.round(H*dpr);
+  if(cv.width!==cw||cv.height!==ch){ cv.width=cw; cv.height=ch; }
+  g.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener('resize',resize);
+window.addEventListener('orientationchange',()=>setTimeout(resize,120));
+resize();
+
+/* ---------- audio ---------- */
+const A={ctx:null,on:true,master:null,alarm:null,bgmT:null,bgmStep:0,bgmRate:1,bgm:false,
+         tickT:null,heart:false,loops:{}};
+function ac(){
+  if(!A.ctx){
+    try{ A.ctx=new (window.AudioContext||window.webkitAudioContext)();
+         A.master=A.ctx.createGain(); A.master.gain.value=1; A.master.connect(A.ctx.destination);
+    }catch(e){}
+  }
+  if(A.ctx&&A.ctx.state==='suspended') A.ctx.resume();
+  return A.ctx;
+}
+function noiseBuf(sec){
+  const c=ac(); const n=Math.floor(c.sampleRate*sec); const b=c.createBuffer(1,n,c.sampleRate);
+  const d=b.getChannelData(0); for(let i=0;i<n;i++) d[i]=Math.random()*2-1; return b;
+}
+function tone(freq,dur,type,vol,delay,slideTo){
+  const c=ac(); if(!c||!A.on) return; const t=c.currentTime+(delay||0);
+  const o=c.createOscillator(), gg=c.createGain();
+  o.type=type||'square'; o.frequency.setValueAtTime(freq,t);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+  gg.gain.setValueAtTime(0.0001,t);
+  gg.gain.exponentialRampToValueAtTime(vol||0.1,t+0.012);
+  gg.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(gg); gg.connect(A.master); o.start(t); o.stop(t+dur+0.05);
+}
+function noise(dur,vol,type,freq,q,delay){
+  const c=ac(); if(!c||!A.on) return; const t=c.currentTime+(delay||0);
+  const s=c.createBufferSource(); s.buffer=noiseBuf(Math.max(0.12,dur));
+  const f=c.createBiquadFilter(); f.type=type||'bandpass'; f.frequency.value=freq||1200; f.Q.value=q||1;
+  const gg=c.createGain(); gg.gain.setValueAtTime(0.0001,t);
+  gg.gain.exponentialRampToValueAtTime(vol||0.1,t+0.01);
+  gg.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  s.connect(f); f.connect(gg); gg.connect(A.master); s.start(t); s.stop(t+dur+0.1);
+}
+/* 目覚まし：止めるまで鳴り続ける */
+function alarmStart(){
+  if(A.alarm) return; ac();
+  const beat=()=>{ if(!A.alarm) return;
+    for(let i=0;i<4;i++){ tone(880,0.07,'square',0.075,i*0.12); tone(1320,0.07,'square',0.045,i*0.12+0.06); }
+    A.alarm=setTimeout(beat,900);
+  };
+  A.alarm=setTimeout(beat,0);
+}
+function alarmStop(){ if(A.alarm){ clearTimeout(A.alarm); A.alarm=null; } }
+/* 秒針 */
+function tickStart(){ if(A.tickT) return; const t=()=>{ if(!A.tickT) return;
+    noise(0.03,0.035,'highpass',3200,1); A.tickT=setTimeout(t,500/Math.max(1,A.bgmRate)); };
+  A.tickT=setTimeout(t,0); }
+function tickStop(){ if(A.tickT){ clearTimeout(A.tickT); A.tickT=null; } }
+/* 焦るBGM：テンポは残り時間で変わる */
+const BASS=[110,110,146.8,110,130.8,130.8,98,98];
+const LEAD=[440,523,587,523,659,587,523,440];
+function bgmStart(){ if(A.bgm) return; A.bgm=true; A.bgmStep=0; bgmTick(); }
+function bgmTick(){
+  if(!A.bgm) return;
+  const i=A.bgmStep%8, r=A.bgmRate;
+  tone(BASS[i],0.13/r,'square',0.055,0);
+  if(i%2===0) tone(LEAD[i]*(r>1.5?2:1),0.1/r,'square',0.032,0.02);
+  if(r>1.25&&i%4===2) noise(0.05,0.03,'highpass',5000,1,0.03);
+  A.bgmStep++;
+  A.bgmT=setTimeout(bgmTick,150/r);
+}
+function bgmStop(){ A.bgm=false; if(A.bgmT){clearTimeout(A.bgmT);A.bgmT=null;} }
+/* 心拍 */
+function heartBeat(){
+  if(!A.heart) return;
+  tone(58,0.16,'sine',0.16,0); tone(52,0.2,'sine',0.12,0.19);
+  setTimeout(()=>{ if(A.heart) heartBeat(); },Math.max(360,760/A.bgmRate));
+}
+function heartOn(v){ if(v===A.heart) return; A.heart=v; if(v) heartBeat(); }
+/* ループ音（雨・環境音） */
+function loopStart(key,cfg){
+  const c=ac(); if(!c||A.loops[key]) return;
+  const s=c.createBufferSource(); s.buffer=noiseBuf(3); s.loop=true;
+  const f=c.createBiquadFilter(); f.type=cfg.type||'lowpass'; f.frequency.value=cfg.freq||900;
+  const gg=c.createGain(); gg.gain.value=0.0001;
+  s.connect(f); f.connect(gg); gg.connect(A.master); s.start();
+  gg.gain.setTargetAtTime(cfg.vol||0.05,c.currentTime,0.4);
+  A.loops[key]={s:s,g:gg};
+}
+function loopStop(key){ const l=A.loops[key]; if(!l) return; try{l.s.stop();}catch(e){} delete A.loops[key]; }
+function allLoopsStop(){ Object.keys(A.loops).forEach(loopStop); }
+/* SE */
+const SFX={
+  take:()=>{ tone(660,0.07,'triangle',0.09,0); tone(990,0.09,'triangle',0.06,0.05); },
+  ui:()=>{ tone(520,0.05,'triangle',0.05,0); },
+  step:()=>{ noise(0.05,0.05,'lowpass',300,1); },
+  water:()=>{ noise(0.5,0.06,'bandpass',1800,0.6); },
+  brush:()=>{ for(let i=0;i<5;i++) noise(0.07,0.04,'bandpass',2600,2,i*0.09); },
+  cloth:()=>{ noise(0.3,0.05,'bandpass',900,0.8); },
+  eat:()=>{ noise(0.09,0.05,'bandpass',700,2,0); noise(0.09,0.05,'bandpass',700,2,0.16); },
+  coffee:()=>{ noise(0.7,0.05,'bandpass',600,0.7); },
+  door:()=>{ noise(0.05,0.22,'bandpass',2200,2,0);        // ガチャ
+             noise(0.03,0.18,'bandpass',3000,3,0.09);
+             tone(90,0.32,'sine',0.22,0.16,42); noise(0.3,0.1,'lowpass',260,1,0.16); },
+  notify:()=>{ tone(1318,0.1,'sine',0.09,0); tone(1760,0.16,'sine',0.08,0.09); },
+  send:()=>{ tone(880,0.08,'sine',0.07,0); tone(1174,0.09,'sine',0.07,0.07); tone(1568,0.2,'sine',0.06,0.15); },
+  bad:()=>{ tone(220,0.22,'sawtooth',0.09,0,150); tone(160,0.35,'sine',0.08,0.16,90); },
+  train:()=>{ noise(1.6,0.09,'lowpass',420,1,0); tone(70,1.4,'sine',0.07,0,55);
+              noise(0.4,0.05,'bandpass',2400,1,1.2); },
+  ok:()=>{ tone(784,0.12,'triangle',0.08,0); tone(1046,0.22,'triangle',0.07,0.11); },
+  bird:()=>{ tone(2200,0.06,'sine',0.035,0,2600); tone(2600,0.05,'sine',0.03,0.09,2100); }
+};
+function sfx(k){ if(SFX[k]) SFX[k](); }
+function audioSilence(){ alarmStop(); bgmStop(); tickStop(); heartOn(false); allLoopsStop(); }
+el.mute.addEventListener('click',(e)=>{ e.stopPropagation(); A.on=!A.on;
+  el.mute.textContent=A.on?'♪ ON':'♪ OFF';
+  if(A.master&&A.ctx) A.master.gain.setTargetAtTime(A.on?1:0,A.ctx.currentTime,0.05);
+});
+
+/* ---------- data ---------- */
+const hm=(h,m)=>h*3600+(m||0)*60;
+function clockStr(s){ s=Math.floor(s); const h=Math.floor(s/3600)%24, m=Math.floor(s/60)%60;
+  return h+':'+String(m).padStart(2,'0'); }
+function clockStr2(s){ s=Math.floor(s); const h=Math.floor(s/3600)%24, m=Math.floor(s/60)%60;
+  return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'); }
+function mmss(s){ const neg=s<0; s=Math.abs(Math.floor(s));
+  const m=Math.floor(s/60), ss=s%60;
+  return (neg?'-':'')+m+':'+String(ss).padStart(2,'0'); }
+function minStr(s){ return Math.round(s/60)+'分'; }
+function durStr(s){ return (s>=120&&s%60===0)?(s/60)+'分':s+'秒'; }
+
+const PLACES=[
+  {id:'bed',    name:'ベッド',      x:26, y:296,w:186,h:154,cx:120},
+  {id:'closet', name:'クローゼット',x:230,y:150,w:126,h:300,cx:292},
+  {id:'wash',   name:'洗面所',      x:374,y:150,w:118,h:300,cx:432},
+  {id:'kitchen',name:'キッチン',    x:510,y:150,w:150,h:300,cx:584},
+  {id:'desk',   name:'机',          x:676,y:236,w:150,h:214,cx:748},
+  {id:'shoe',   name:'靴箱',        x:840,y:352,w:60, h:98, cx:864},
+  {id:'stand',  name:'傘立て',      x:904,y:378,w:36, h:72, cx:912},
+  {id:'door',   name:'玄関 ▸ 出る', x:848,y:120,w:104,h:224,cx:900,door:true}
+];
+const PLACE=(id)=>PLACES.find(p=>p.id===id);
+
+const ITEMS={
+  phone:   {n:'スマホ',        lb:'PHONE',    loc:'bed',    t:6},
+  wallet:  {n:'財布',          lb:'WALLET',   loc:'desk',   t:8},
+  key:     {n:'家の鍵',        lb:'KEY',      loc:'shoe',   t:6},
+  idcard:  {n:'社員証',        lb:'ID',       loc:'desk',   t:8},
+  pc:      {n:'PC',            lb:'PC',       loc:'desk',   t:14},
+  adapter: {n:'ACアダプター',  lb:'AC',       loc:'bed',    t:16, hidden:true},
+  docs:    {n:'会議資料',      lb:'DOCS',     loc:'desk',   t:12, hidden:true},
+  earphone:{n:'イヤホン',      lb:'EAR',      loc:'closet', t:6},
+  umbrella:{n:'傘',            lb:'UMBRELLA', loc:'stand',  t:6},
+  ticket:  {n:'新幹線チケット',lb:'TICKET',   loc:'desk',   t:10, hidden:true}
+};
+const ALWAYS=['phone','wallet','key','idcard','pc','adapter','earphone','umbrella'];
+
+/* 行動 */
+const ACTS={
+  alarm:  {n:'目覚ましを止める', t:5,   loc:'bed',     sfx:'ui'},
+  futon:  {n:'布団をたたむ',     t:40,  loc:'bed',     sfx:'cloth', life:35},
+  nidone: {n:'二度寝する',       t:90,  loc:'bed',     sfx:'cloth'},
+  dress:  {n:'着替える',         t:120, loc:'closet',  sfx:'cloth', look:45},
+  face:   {n:'顔を洗う',         t:40,  loc:'wash',    sfx:'water', look:26},
+  teeth:  {n:'歯を磨く',         t:60,  loc:'wash',    sfx:'brush', look:18},
+  hair:   {n:'髪を整える',       t:90,  loc:'wash',    sfx:'cloth', look:18},
+  shower: {n:'シャワーを浴びる', t:300, loc:'wash',    sfx:'water', look:30},
+  cook:   {n:'朝食を作る',       t:240, loc:'kitchen', sfx:'eat',   food:100},
+  bread:  {n:'パンを食べる',     t:45,  loc:'kitchen', sfx:'eat',   food:52},
+  coffee: {n:'コーヒーを淹れる', t:120, loc:'kitchen', sfx:'coffee',food:14},
+  conv:   {n:'コンビニで買う',   t:0,   loc:'kitchen', sfx:'ui',    note:'通勤中に+3分'},
+  trash:  {n:'ゴミを出す',       t:90,  loc:'kitchen', sfx:'cloth', life:45},
+  seekBed:{n:'枕元を探す',       t:40,  loc:'bed',     sfx:'cloth', seek:true},
+  seekDsk:{n:'机の上を探す',     t:45,  loc:'desk',    sfx:'cloth', seek:true},
+  plan:   {n:'今日の予定を見る', t:5,   loc:'phone',   sfx:'notify'},
+  call:   {n:'会社に連絡する',   t:30,  loc:'phone',   sfx:'send'}
+};
+
+const DAYS=[
+  { no:1, title:'普通の朝', wake:hm(8,0), work:hm(9,0), commute:hm(0,38),
+    brief:['今日 <em>特に予定なし</em>','天気 晴れ','場所を押して移動、行動を選ぶ','<em>玄関を押すと、その場で家を出る</em>'],
+    extra:[], need:['phone','wallet','key','idcard'] },
+  { no:2, title:'重要会議', wake:hm(8,6), work:hm(9,0), commute:hm(0,38), push:'通知　10:00 役員会議',
+    brief:['<em>10:00 役員会議</em>（あなたが説明）','資料は昨夜プリントした','天気 晴れ'],
+    extra:['docs'], need:['pc','adapter','docs','idcard','phone','key'] },
+  { no:3, title:'雨', wake:hm(8,9), work:hm(9,0), commute:hm(0,38), push:'通知　まもなく雨が降ります',
+    brief:['天気 <em>降水確率 90%</em>','今日 通常業務','夜まで降るらしい'],
+    extra:[], need:['umbrella','phone','wallet','key','idcard'], rain:true },
+  { no:4, title:'出張', wake:hm(8,11), work:hm(11,0), commute:hm(0,22), push:'通知　のぞみ 8:46 大阪',
+    brief:['<em>出張</em> 大阪','新幹線 <em>8:46 発</em>（駅まで22分）','現地 11:00 打ち合わせ'],
+    extra:['ticket'], need:['ticket','wallet','phone','pc','key','idcard'],
+    train:hm(8,46), nextTrain:hm(9,16), trainRide:hm(2,10) },
+  { no:5, title:'限界', wake:hm(8,13), work:hm(9,0), commute:hm(0,38), push:'通知　13:00 客先訪問',
+    brief:['今日 <em>13:00 客先訪問</em>','午前は社内作業','天気 晴れ'],
+    extra:[], need:['idcard','pc','adapter','phone','wallet','key'] },
+  { no:6, title:'', wake:hm(8,43), work:hm(9,0), commute:hm(0,38),
+    brief:['今日 通常業務','天気 晴れ'],
+    extra:[], need:['phone','wallet','key','idcard','pc','adapter'], final:true }
+];
+function deadlineOf(d){ return d.train ? d.train-d.commute : d.work-d.commute; }
+
+/* ---------- room drawing ---------- */
+const FLOOR=452;
+function rr(x,y,w,h,r){ g.beginPath(); r=Math.min(r,w/2,h/2);
+  g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r);
+  g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+function box(x,y,w,h,fill,line,r){ rr(x,y,w,h,r||0); g.fillStyle=fill; g.fill();
+  if(line){ g.lineWidth=2; g.strokeStyle=line; g.stroke(); } }
+
+const motes=[]; for(let i=0;i<26;i++) motes.push({x:60+Math.random()*170,y:110+Math.random()*330,
+  s:.3+Math.random()*.8,r:.6+Math.random()*1.4,ph:Math.random()*6});
+
+function drawRoom(t,st){
+  const lit=st?st.light:0.0;             // 0=薄暗い朝 1=明るい
+  // 壁
+  const wg=g.createLinearGradient(0,60,0,FLOOR);
+  wg.addColorStop(0,'#1a2130'); wg.addColorStop(1,'#121721');
+  g.fillStyle=wg; g.fillRect(0,0,W,FLOOR);
+  g.fillStyle='#0d1118'; g.fillRect(0,0,W,58);
+  // 床
+  const fg=g.createLinearGradient(0,FLOOR,0,H);
+  fg.addColorStop(0,'#2a2318'); fg.addColorStop(1,'#171208');
+  g.fillStyle=fg; g.fillRect(0,FLOOR,W,H-FLOOR);
+  g.strokeStyle='rgba(0,0,0,.35)'; g.lineWidth=1;
+  for(let x=-40;x<W;x+=64){ g.beginPath(); g.moveTo(x,FLOOR); g.lineTo(x-40,H); g.stroke(); }
+  g.fillStyle='rgba(255,255,255,.045)'; g.fillRect(0,FLOOR,W,3);
+
+  // 窓とカーテンと朝日
+  box(58,92,156,150,'#0e1a24','#39424f',2);
+  const sky=g.createLinearGradient(0,96,0,238); sky.addColorStop(0,'#7fa8c4'); sky.addColorStop(1,'#e8c890');
+  g.fillStyle=sky; g.fillRect(62,96,148,142);
+  g.fillStyle='rgba(255,236,190,.5)'; g.fillRect(62,190,148,48);
+  g.strokeStyle='#2b3340';
+  g.lineWidth=4; g.beginPath(); g.moveTo(136,96); g.lineTo(136,238); g.moveTo(62,167); g.lineTo(210,167); g.stroke();
+  // カーテン
+  g.fillStyle='#4b5162'; g.fillRect(40,84,34,180); g.fillRect(198,84,34,180);
+  g.fillStyle='rgba(0,0,0,.25)'; for(let i=0;i<3;i++){ g.fillRect(46+i*10,84,4,180); g.fillRect(204+i*10,84,4,180); }
+  // 朝日のビーム
+  g.save(); g.globalCompositeOperation='lighter';
+  const bg2=g.createLinearGradient(120,120,330,FLOOR);
+  bg2.addColorStop(0,'rgba(255,226,160,'+(0.16+lit*0.12)+')'); bg2.addColorStop(1,'rgba(255,200,120,0)');
+  g.fillStyle=bg2; g.beginPath(); g.moveTo(66,100); g.lineTo(208,100); g.lineTo(392,FLOOR); g.lineTo(150,FLOOR); g.closePath(); g.fill();
+  for(const m of motes){ const a=(Math.sin(t*0.8+m.ph)*0.5+0.5)*0.5;
+    g.fillStyle='rgba(255,240,205,'+(a*0.55).toFixed(3)+')';
+    g.beginPath(); g.arc(m.x+Math.sin(t*0.35+m.ph)*10, m.y+((t*7*m.s+m.ph*40)%330)-0, m.r,0,7); g.fill(); }
+  g.restore();
+
+  // ベッド
+  box(36,352,176,100,'#3a2f28',null,4);
+  box(30,340,26,112,'#4a3c33',null,4);
+  box(48,362,152,44,'#8b93a8',null,6);                  // マットレス
+  g.fillStyle='#5c6884';                                 // 掛け布団（乱れている）
+  g.beginPath(); g.moveTo(60,392); g.bezierCurveTo(96,362,140,412,196,382);
+  g.lineTo(196,412); g.lineTo(60,412); g.closePath(); g.fill();
+  g.fillStyle='rgba(255,255,255,.08)';
+  g.beginPath(); g.moveTo(60,392); g.bezierCurveTo(96,362,140,412,196,382); g.lineTo(196,390);
+  g.bezierCurveTo(140,420,96,370,60,400); g.closePath(); g.fill();
+  box(58,356,52,26,'#e6e2d6',null,6);                    // 枕
+  // 目覚まし時計（窓辺）
+  const ring=st&&st.alarm, cx0=176, cy0=264;
+  box(cx0-24,cy0-16,48,32,ring?'#a8342a':'#3a3f4a','#20242c',3);
+  g.fillStyle=ring?((t*6|0)%2?'#fff2a8':'#ffd35c'):'#8d94a0';
+  g.font='700 15px monospace'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillText(st?clockStr2(st.clock):'8:17',cx0,cy0);
+  g.fillStyle='#20242c'; g.fillRect(cx0-18,cy0+16,8,5); g.fillRect(cx0+10,cy0+16,8,5);
+  if(ring){ g.strokeStyle='rgba(255,120,90,'+(0.35+0.35*Math.sin(t*14))+')'; g.lineWidth=2.5;
+    for(let i=1;i<=2;i++){ const r=26+i*11+Math.sin(t*14)*3;
+      g.beginPath(); g.arc(cx0,cy0,r,-2.5,-0.6); g.stroke();
+      g.beginPath(); g.arc(cx0,cy0,r,3.8,5.7); g.stroke(); } }
+
+  // クローゼット
+  box(232,160,120,292,'#463a31','#2a221c',3);
+  box(240,170,104,272,'#2d251f',null,2);
+  const cl=['#8a5f52','#5b6b82','#7a7f6a','#9a8a6a'];
+  for(let i=0;i<4;i++){ g.fillStyle=cl[i]; g.fillRect(250+i*24,182,17,96);
+    g.fillStyle='rgba(0,0,0,.25)'; g.fillRect(250+i*24,182,17,8); }
+  g.strokeStyle='#6d5f52'; g.lineWidth=3; g.beginPath(); g.moveTo(244,180); g.lineTo(340,180); g.stroke();
+  // 脱ぎ捨てた服
+  g.fillStyle='#6b5f74'; g.beginPath(); g.ellipse(318,446,40,13,0.1,0,7); g.fill();
+  g.fillStyle='#8a7d94'; g.beginPath(); g.ellipse(306,441,24,8,-0.2,0,7); g.fill();
+
+  // 洗面所
+  box(374,150,120,302,'#242c37','#39424f',3);
+  g.strokeStyle='rgba(255,255,255,.05)'; g.lineWidth=1;
+  for(let y=170;y<440;y+=26){ g.beginPath(); g.moveTo(376,y); g.lineTo(492,y); g.stroke(); }
+  for(let x=396;x<492;x+=28){ g.beginPath(); g.moveTo(x,152); g.lineTo(x,450); g.stroke(); }
+  box(386,176,96,84,'#0f151c','#5a6673',3);                        // 鏡
+  g.fillStyle='rgba(180,215,235,.16)'; g.beginPath(); g.moveTo(390,254); g.lineTo(452,180); g.lineTo(478,180); g.lineTo(414,254); g.closePath(); g.fill();
+  box(382,300,104,34,'#d9d6cc',null,4);                            // 洗面台
+  box(400,306,68,20,'#aeb4b8',null,3);
+  g.strokeStyle='#c9ccd0'; g.lineWidth=5; g.beginPath(); g.moveTo(434,300); g.lineTo(434,288); g.lineTo(446,288); g.stroke();
+  box(382,334,104,88,'#c8c5bb',null,2);
+  g.fillStyle='#7fa8b8'; g.fillRect(468,268,14,44);                // タオル
+  g.fillStyle='#e0e0d4'; g.fillRect(390,270,12,26);                // 歯ブラシ立て
+
+  // キッチン
+  box(510,150,60,150,'#4d5560','#39424f',3);                       // 吊り棚
+  g.strokeStyle='#39424f'; g.lineWidth=2; g.beginPath(); g.moveTo(540,152); g.lineTo(540,298); g.stroke();
+  box(596,150,64,92,'#454f5c','#39424f',3);                        // 棚
+  g.fillStyle='#6c7684'; g.fillRect(604,166,10,26); g.fillRect(618,160,10,32); g.fillRect(632,170,10,22);
+  box(510,300,150,152,'#54443a','#33281f',3);                      // カウンター
+  g.fillStyle='#c9c6bc'; g.fillRect(510,300,150,12);
+  box(520,270,44,32,'#2b2b2b',null,3);                             // コンロ
+  g.fillStyle='#5a5a5a'; g.beginPath(); g.arc(542,286,11,0,7); g.fill();
+  box(576,262,30,40,'#7b8695',null,3);                             // コーヒーメーカー
+  g.fillStyle='#3a2a1a'; g.fillRect(580,282,22,14);
+  box(616,272,34,28,'#d8c48c',null,4);                             // 食パン
+  g.strokeStyle='#b39d63'; g.lineWidth=2; g.beginPath(); g.moveTo(633,272); g.lineTo(633,300); g.stroke();
+  // ゴミ袋
+  if(st&&!st.done.trash){ g.fillStyle='#c9c86a';
+    g.beginPath(); g.ellipse(672,432,20,20,0,0,7); g.fill();
+    g.beginPath(); g.moveTo(660,416); g.lineTo(672,398); g.lineTo(684,416); g.closePath(); g.fill(); }
+
+  // 机
+  box(682,296,146,16,'#6b5340',null,3);
+  g.fillStyle='#4a3a2c'; g.fillRect(690,312,10,140); g.fillRect(812,312,10,140);
+  box(700,404,54,48,'#3a3f4a',null,3);                              // 椅子（背側）
+  g.fillStyle='#2b2f38'; g.fillRect(700,398,54,8);
+
+  // 玄関
+  g.fillStyle='#1a1d24'; g.fillRect(836,FLOOR-4,124,H-FLOOR+4);
+  box(852,140,102,300,'#5c4634','#2f2418',2);                       // ドア
+  g.fillStyle='#6b543f'; g.fillRect(862,152,82,120); g.fillRect(862,286,82,120);
+  g.fillStyle='#d8c07a'; g.beginPath(); g.arc(866,300,6,0,7); g.fill();
+  g.fillStyle='rgba(255,236,190,.10)'; g.fillRect(852,140,102,10);
+  box(838,356,62,96,'#4a3c33','#2f2620',3);                         // 靴箱
+  g.fillStyle='#3a2f28'; g.fillRect(844,378,50,3); g.fillRect(844,414,50,3);
+  box(902,378,38,74,'#39414d',null,4);                              // 傘立て
+
+  // 影
+  g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(0,FLOOR-6,W,6);
+}
+
+function drawItems(st){
+  const T=st.itemsOnFloor;
+  g.textAlign='center'; g.textBaseline='middle';
+  // スマホ（枕の上・鳴っていると光る）
+  if(T.phone){ const gl=st.alarm?(0.5+0.5*Math.sin(st.t*10)):0.2;
+    g.save(); g.shadowColor='rgba(140,200,255,'+gl+')'; g.shadowBlur=18*gl+4;
+    box(74,348,18,30,'#12161c','#5b6675',3);
+    g.fillStyle='rgba(150,205,255,'+(0.35+gl*0.5)+')'; g.fillRect(76,351,14,24); g.restore(); }
+  if(T.adapter&&st.revealed.bed){ g.fillStyle='#e7e3d8'; g.fillRect(228,436,22,14);
+    g.strokeStyle='#e7e3d8'; g.lineWidth=2; g.beginPath(); g.moveTo(250,443); g.bezierCurveTo(266,443,262,430,276,436); g.stroke(); }
+  if(T.earphone){ g.strokeStyle='#e8e6df'; g.lineWidth=2.5;
+    g.beginPath(); g.arc(330,196,12,0.2,3.0); g.stroke();
+    g.fillStyle='#e8e6df'; g.beginPath(); g.arc(318,196,4,0,7); g.fill(); g.beginPath(); g.arc(342,196,4,0,7); g.fill(); }
+  // 机の上
+  if(T.pc){ box(694,268,58,30,'#c2c7cf','#8b929c',2); box(696,258,54,12,'#8b929c',null,2); }
+  if(T.wallet){ box(762,282,32,14,'#6b4a2f','#3f2b1a',3); }
+  if(T.idcard){ box(800,278,20,26,'#eef1f4','#9aa3ad',2); g.fillStyle='#6f7c8a'; g.fillRect(803,282,14,8);
+    g.strokeStyle='#9aa3ad'; g.lineWidth=1.5; g.beginPath(); g.moveTo(810,278); g.lineTo(810,268); g.stroke(); }
+  // 書類の山（探すと会議資料／チケットが出る）
+  if(st.hasHidden('desk')&&!st.revealed.desk){
+    g.fillStyle='#cfcabb'; for(let i=0;i<4;i++){ g.save(); g.translate(772,292-i*3); g.rotate((i%2?1:-1)*0.05);
+      g.fillRect(-30,-5,60,8); g.restore(); } }
+  if(T.docs&&st.revealed.desk){ box(756,272,44,20,'#f2eee0','#c8c2ae',2);
+    g.strokeStyle='#b9b2a0'; g.lineWidth=1.5; for(let i=0;i<3;i++){ g.beginPath(); g.moveTo(762,278+i*4); g.lineTo(792,278+i*4); g.stroke(); } }
+  if(T.ticket&&st.revealed.desk){ box(700,240,42,18,'#f6e7c8','#c9b48a',2);
+    g.fillStyle='#c0392b'; g.fillRect(704,244,10,10); }
+  // 玄関まわり
+  if(T.key){ g.strokeStyle='#e8c96a'; g.lineWidth=3; g.beginPath(); g.arc(858,348,5,0,7); g.stroke();
+    g.beginPath(); g.moveTo(863,348); g.lineTo(880,348); g.moveTo(876,348); g.lineTo(876,354); g.stroke(); }
+  if(T.umbrella){ g.strokeStyle='#3b6ea5'; g.lineWidth=6; g.beginPath(); g.moveTo(916,378); g.lineTo(922,336); g.stroke();
+    g.fillStyle='#3b6ea5'; g.beginPath(); g.moveTo(906,338); g.quadraticCurveTo(922,318,938,338); g.closePath(); g.fill(); }
+}
+
+/* 主人公 */
+function drawGuy(st){
+  const x=st.px, y=FLOOR, walk=st.walking;
+  const bob=walk?Math.abs(Math.sin(st.t*14))*3:Math.sin(st.t*2)*1.2;
+  const dressed=st.done.dress;
+  const body=dressed?'#3c4a63':'#7d8ba0', legc=dressed?'#26303f':'#8e9ab0';
+  g.save(); g.translate(x,y-bob);
+  g.fillStyle='rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(0,bob+2,18,5,0,0,7); g.fill();
+  const sw=walk?Math.sin(st.t*14)*10:0;
+  g.strokeStyle=legc; g.lineWidth=8; g.lineCap='round';
+  g.beginPath(); g.moveTo(0,-30); g.lineTo(sw*0.6,-2); g.stroke();
+  g.beginPath(); g.moveTo(0,-30); g.lineTo(-sw*0.6,-2); g.stroke();
+  box(-11,-62,22,34,body,null,6);
+  g.strokeStyle=body; g.lineWidth=7;
+  g.beginPath(); g.moveTo(-9,-56); g.lineTo(-13-sw*0.35,-34); g.stroke();
+  g.beginPath(); g.moveTo(9,-56); g.lineTo(13+sw*0.35,-34); g.stroke();
+  g.fillStyle='#f0c8a0'; g.beginPath(); g.arc(0,-74,12,0,7); g.fill();
+  g.fillStyle='#241d18'; g.beginPath(); g.arc(0,-79,12,3.14,6.28); g.fill();
+  g.fillStyle='#241d18'; g.fillRect(-13,-80,26,5);
+  if(!dressed){ g.fillStyle='rgba(255,255,255,.16)'; g.fillRect(-11,-52,22,4); }
+  g.restore();
+}
+
+/* ---------- state ---------- */
+const IDLE=10;                // 何もしなくても進む速さ（実1秒＝ゲーム10秒）
+const S={
+  mode:'title', dayIdx:0, day:null, t:0, clock:0, running:false,
+  alarm:true, light:0, px:120, walking:false, place:null,
+  have:{}, itemsOnFloor:{}, revealed:{}, done:{}, breakfast:null,
+  task:null, deadline:0, freed:false, leaveTime:0, hasHidden:null
+};
+S.hasHidden=function(loc){
+  for(const k in ITEMS){ const it=ITEMS[k];
+    if(it.hidden&&it.loc===loc&&S.itemsOnFloor[k]) return true; }
+  return false;
+};
+const has=(k)=>!!S.have[k];
+
+function setupDay(i){
+  const d=DAYS[i]; S.dayIdx=i; S.day=d;
+  S.clock=d.wake; S.deadline=deadlineOf(d);
+  S.alarm=true; S.light=0; S.px=120; S.walking=false; S.place=null;
+  S.have={}; S.itemsOnFloor={}; S.revealed={bed:false,desk:false}; S.done={};
+  S.breakfast=null; S.task=null; S.freed=false; S.leaveTime=0; S.pushed=false;
+  ALWAYS.concat(d.extra).forEach(k=>S.itemsOnFloor[k]=true);
+  el.day.textContent='DAY '+d.no;
+  el.leftK.textContent='出発まで';
+  el.leftSub.textContent=d.train?('新幹線 '+clockStr(d.train)+' / 駅まで'+minStr(d.commute))
+                                :('始業 '+clockStr(d.work)+' / 通勤'+minStr(d.commute));
+  renderBag(); buildSpots();
+}
+
+/* ---------- hotspots ---------- */
+function buildSpots(){
+  el.spots.innerHTML='';
+  PLACES.forEach(p=>{
+    const b=document.createElement('div');
+    b.className='spot'+(p.door?' door':'');
+    b.style.left=(p.x/W*100)+'%'; b.style.top=(p.y/H*100)+'%';
+    b.style.width=(p.w/W*100)+'%'; b.style.height=(p.h/H*100)+'%';
+    b.innerHTML='<span class="lb">'+p.name+'</span>';
+    b.addEventListener('click',(e)=>{ e.stopPropagation(); tapPlace(p); });
+    el.spots.appendChild(b);
+  });
+}
+function tapPlace(p){
+  if(!S.running||S.task) return;
+  ac(); sfx('ui');
+  if(S.place===p.id&&!p.door){ openPanel(p); return; }
+  const dist=Math.abs(S.px-p.cx);
+  const cost=dist<4?0:Math.round(5+dist/960*22);
+  const dur=Math.max(0.12,Math.min(0.75,dist/1000));
+  startTask({kind:'move',label:'移動',cost:cost,dur:dur,from:S.px,to:p.cx,place:p});
+}
+
+/* ---------- task ---------- */
+function startTask(t){
+  t.tRe=0; S.task=t; busy(true);
+  if(t.kind==='move'){ S.walking=true; }
+  else { el.act.classList.remove('hide'); el.actT.textContent=t.label; el.actB.style.width='0%'; if(t.sfx) sfx(t.sfx); }
+}
+function finishTask(){
+  const t=S.task; S.task=null; S.walking=false;
+  el.act.classList.add('hide'); busy(false);
+  if(t.kind==='move'){ S.px=t.to; S.place=t.place.id;
+    if(t.place.door){ depart(); return; }
+    openPanel(t.place);
+  } else { if(t.fn) t.fn(); if(S.running&&S.place) openPanel(PLACE(S.place)); }
+}
+
+/* ---------- panel ---------- */
+function closePanel(){ el.panel.classList.add('hide'); }
+function busy(v){ el.panel.classList.toggle('busy',!!v); }
+function actBtn(label,note,cls,fn){
+  const b=document.createElement('button'); b.className='act'+(cls?' '+cls:'');
+  b.innerHTML='<b>'+label+'</b>'+(note?'<u>'+note+'</u>':'');
+  b.addEventListener('click',(e)=>{ e.stopPropagation(); if(S.task||!S.running) return; fn(); });
+  return b;
+}
+function doAct(key){
+  const a=ACTS[key];
+  startTask({kind:'act',label:a.n,cost:a.t,sfx:a.sfx,
+    dur:Math.max(0.26,Math.min(1.25,0.26+a.t*0.0026)),
+    fn:()=>{ applyAct(key); }});
+}
+function applyAct(key){
+  const a=ACTS[key];
+  S.done[key]=true;
+  if(key==='alarm'){ S.alarm=false; alarmStop(); S.light=1; }
+  if(key==='seekBed'){ S.revealed.bed=true; toast('コンセントに ACアダプター'); }
+  if(key==='seekDsk'){ S.revealed.desk=true;
+    const found=[]; for(const k in ITEMS){ if(ITEMS[k].hidden&&ITEMS[k].loc==='desk'&&S.itemsOnFloor[k]) found.push(ITEMS[k].n); }
+    toast(found.length?('書類の下に '+found.join('、')):'……特に何もない'); }
+  if(key==='nidone'){ toast('……はっ'); }
+  if(['cook','bread','conv'].indexOf(key)>=0) S.breakfast=key;
+  if(key==='plan') showPlan();
+  if(key==='call') callOffice();
+}
+function takeItem(k){
+  const it=ITEMS[k];
+  startTask({kind:'act',label:it.n+'を取る',cost:it.t,sfx:'take',dur:0.3,
+    fn:()=>{ S.have[k]=true; S.itemsOnFloor[k]=false; renderBag();
+      if(k==='phone'){ el.phone.classList.remove('hide');
+        if(S.day.final){ el.phone.classList.add('alert'); toast('スマホ ▸ できること'); } } }});
+}
+function openPanel(p){
+  if(!S.running) return;
+  el.panelT.textContent=p.name; el.panelR.innerHTML='';
+  const add=(b)=>el.panelR.appendChild(b);
+  // 行動
+  for(const key in ACTS){
+    const a=ACTS[key]; if(a.loc!==p.id) continue;
+    if(key==='alarm'&&!S.alarm) continue;
+    if(key==='seekBed'&&(S.revealed.bed||!S.hasHidden('bed'))) continue;
+    if(key==='seekDsk'&&(S.revealed.desk||!S.hasHidden('desk'))) continue;
+    if(a.seek){ add(actBtn(a.n,'+'+a.t+'秒','warn',()=>doAct(key))); continue; }
+    const done=S.done[key];
+    const note=a.t?durStr(a.t):(a.note||'0秒');
+    add(actBtn(a.n,note,done?'done':'',()=>doAct(key)));
+  }
+  // 持ち物
+  for(const k in ITEMS){ const it=ITEMS[k];
+    if(it.loc!==p.id||!S.itemsOnFloor[k]) continue;
+    if(it.hidden&&!S.revealed[p.id]) continue;
+    add(actBtn(it.n,'+'+it.t+'秒','item',()=>takeItem(k)));
+  }
+  if(!el.panelR.children.length) add(actBtn('……','','done',()=>{}));
+  el.panel.classList.remove('hide'); busy(false);
+}
+function renderBag(){
+  el.bag.innerHTML='';
+  for(const k in ITEMS){ if(!S.have[k]) continue;
+    const i=document.createElement('i'); i.textContent=ITEMS[k].lb; el.bag.appendChild(i); }
+}
+let toastT=null;
+function toast(msg){ el.toast.textContent=msg; el.toast.classList.add('on');
+  clearTimeout(toastT); toastT=setTimeout(()=>el.toast.classList.remove('on'),1500); }
+
+/* スマホ */
+el.phone.addEventListener('click',(e)=>{ e.stopPropagation();
+  if(!S.running||S.task||!has('phone')) return;
+  ac(); sfx('ui');
+  el.panelT.textContent='スマホ'; el.panelR.innerHTML='';
+  el.panelR.appendChild(actBtn(ACTS.plan.n,'5秒','',()=>doAct('plan')));
+  if(S.day.final&&!S.freed) el.panelR.appendChild(actBtn(ACTS.call.n,'30秒','warn',()=>doAct('call')));
+  el.panelR.appendChild(actBtn('戻る','','',()=>{ sfx('ui'); openPanel(PLACE(S.place||'bed')); }));
+  el.panel.classList.remove('hide'); busy(false);
+});
+function showPlan(){ toast(S.day.brief.map(x=>x.replace(/<[^>]+>/g,'')).join('　/　')); }
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function frame(now){
+  let dt=(now-last)/1000; last=now; if(dt>0.1) dt=0.1;
+  S.t+=dt;
+  update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+function update(dt){
+  if(S.running){
+    if(S.task){
+      const t=S.task; t.tRe+=dt;
+      const k=Math.min(1,t.tRe/t.dur);
+      S.clock+=t.cost*(dt/t.dur);
+      if(t.kind==='move'){ S.px=t.from+(t.to-t.from)*k; if((S.t*14|0)%3===0&&Math.random()<0.25) sfx('step'); }
+      else el.actB.style.width=(k*100)+'%';
+      if(k>=1) finishTask();
+    } else {
+      S.clock+=IDLE*dt;
+    }
+    if(S.light<1&&!S.alarm) S.light=Math.min(1,S.light+dt*1.5);
+    urgency();
+  }
+  if(SQ.on&&SQ.wait>0){ SQ.wait-=dt; if(SQ.wait<=0) sceneStep(); }
+}
+function urgency(){
+  const rem=S.deadline-S.clock;
+  el.clock.textContent=clockStr(S.clock);
+  if(S.freed){
+    el.leftK.textContent='出発まで'; el.left.textContent='—'; el.leftSub.textContent='遅刻確定';
+    el.left.classList.remove('warn'); el.clock.classList.remove('warn','blink');
+    el.vig.style.opacity=0; return;
+  }
+  el.left.textContent=mmss(rem);
+  const danger=rem<300, dead=rem<0;
+  el.clock.classList.toggle('warn',danger);
+  el.clock.classList.toggle('blink',dead);
+  el.left.classList.toggle('warn',danger);
+  el.vig.style.opacity=danger?(0.25+0.45*(1-Math.max(0,rem)/300)*(0.6+0.4*Math.sin(S.t*7))).toFixed(3):0;
+  const span=Math.max(60,S.deadline-S.day.wake);
+  const p=Math.max(0,Math.min(1,1-rem/span));
+  if(S.day.push&&!S.pushed&&p>0.42&&has('phone')){ S.pushed=true; sfx('notify'); toast(S.day.push); }
+  A.bgmRate=Math.min(2.7,1+p*1.5+(dead?0.5:0));
+  heartOn(rem<260);
+}
+
+function draw(){
+  g.clearRect(0,0,W,H);
+  if(S.mode==='title'){ drawRoom(S.t,null); return; }
+  drawRoom(S.t,S);
+  drawItems(S);
+  drawGuy(S);
+  if(S.rainFx) drawRain();
+}
+function drawRain(){
+  g.strokeStyle='rgba(180,205,230,.35)'; g.lineWidth=1.6;
+  for(let i=0;i<70;i++){ const x=(i*137+ (S.t*420)%960)%960, y=((i*211)+(S.t*900))%540;
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x-6,y+18); g.stroke(); }
+}
+
+/* ---------- scene ---------- */
+const SQ={on:false,steps:[],i:0,wait:0,done:null,choosing:false};
+function playScene(steps,done){
+  SQ.on=true; SQ.steps=steps.slice(); SQ.i=0; SQ.wait=0; SQ.done=done; SQ.choosing=false;
+  el.scL.innerHTML=''; el.scW.textContent=''; el.scT.textContent='';
+  el.scC.classList.add('hide'); el.scC.innerHTML='';
+  el.scene.classList.remove('hide');
+  sceneStep();
+}
+function addLine(txt,cls){
+  const d=document.createElement('div'); d.className='ln'+(cls?' '+cls:''); d.innerHTML=txt;
+  el.scL.appendChild(d);
+  while(el.scL.children.length>5) el.scL.removeChild(el.scL.firstChild);
+}
+function sceneStep(){
+  if(SQ.choosing) return;
+  if(SQ.i>=SQ.steps.length){ SQ.on=false; el.scene.classList.add('hide');
+    const f=SQ.done; SQ.done=null; if(f) f(); return; }
+  const s=SQ.steps[SQ.i++];
+  if(s.fn) s.fn();
+  if(s.sfx) sfx(s.sfx);
+  if(s.clear) el.scL.innerHTML='';
+  if(s.w!==undefined) el.scW.textContent=s.w;
+  if(s.tm!==undefined) el.scT.textContent=s.tm===null?'':clockStr(s.tm);
+  if(s.line!==undefined) addLine(s.line,s.cls);
+  if(s.choices){
+    SQ.choosing=true; el.scC.innerHTML=''; el.scC.classList.remove('hide'); el.scTap.classList.add('hide');
+    s.choices.forEach(c=>{
+      const b=document.createElement('button'); b.className='btn sub'; b.textContent=c.lb;
+      b.addEventListener('click',(ev)=>{ ev.stopPropagation(); sfx('ui');
+        SQ.choosing=false; el.scC.classList.add('hide'); el.scTap.classList.remove('hide');
+        if(c.fn) c.fn();
+        if(c.next) SQ.steps.splice(SQ.i,0,...c.next);
+        SQ.wait=0; sceneStep(); });
+      el.scC.appendChild(b);
+    });
+    return;
+  }
+  SQ.wait=(s.d===undefined?0.85:s.d);
+  if(SQ.wait<=0) sceneStep();
+}
+el.scene.addEventListener('click',()=>{ if(SQ.on&&!SQ.choosing&&SQ.wait>0){ SQ.wait=0; sceneStep(); } });
+const L=(line,d,cls)=>({line:line,d:d,cls:cls});
+
+/* ---------- 家を出る ---------- */
+function endScene(fn){ SQ.steps.length=SQ.i; SQ.done=fn; }
+function hideHud(){ [el.hudL,el.hudR,el.bag,el.phone,el.panel,el.act].forEach(e=>e.classList.add('hide'));
+  el.vig.style.opacity=0; el.spots.classList.add('hide'); }
+function showHud(){ [el.hudL,el.hudR,el.bag].forEach(e=>e.classList.remove('hide'));
+  el.spots.classList.remove('hide'); if(has('phone')) el.phone.classList.remove('hide'); }
+
+function depart(){
+  S.running=false; S.leaveTime=S.clock; hideHud();
+  bgmStop(); tickStop(); heartOn(false); alarmStop();
+  const d=S.day;
+  const R={leave:S.clock,pre:0,sta:0,post:0,lockedOut:false,ran:false,wet:false,
+           missTrain:false,bought:false,arrive:0,late:0,notes:[]};
+  S.R=R;
+  const st=[];
+  st.push({w:'玄関',tm:S.clock,line:'ガチャ',d:1.15,cls:'dim',sfx:'door'});
+
+  if(!has('key')){
+    st.push(L('ドアが閉まる。',0.9,'dim'));
+    st.push(L('オートロック。',1.0));
+    st.push(L('……鍵。',1.35));
+    st.push(L('部屋の中だ。',1.0,'dim'));
+    st.push(L('まあ、朝は出られる。',1.15,'dim'));
+    R.lockedOut=true;
+  }
+  if(!S.done.dress){
+    st.push({clear:true,w:'アパート前',line:'すれ違った人が、こちらを見た。',d:1.0});
+    st.push(L('パジャマだ。',1.3,'big'));
+    if(R.lockedOut){ st.push(L('部屋には戻れない。',1.1)); st.push(L('……行くしかない。',1.2,'dim')); }
+    else st.push({line:'着替えに戻る。 +6分',d:1.2,cls:'ok',fn:()=>{R.pre+=360;}});
+  }
+  if(d.rain){
+    st.push({clear:true,w:'通勤路',line:'雨が降ってきた。',d:1.0,fn:()=>{loopStart('rain',{type:'lowpass',freq:2600,vol:0.06}); S.rainFx=true;}});
+    if(has('umbrella')) st.push(L('傘を差す。',1.0,'ok'));
+    else{
+      st.push(L('傘がない。',1.1));
+      const ch=[];
+      if(!R.lockedOut) ch.push({lb:'家まで戻る +4分',fn:()=>{R.pre+=240;},next:[L('取りに戻った。 +4分',1.0,'dim')]});
+      ch.push({lb:'コンビニで買う +3分',fn:()=>{R.pre+=180;R.bought=true;},next:[L('ビニール傘。 ¥700　+3分',1.0,'dim')]});
+      ch.push({lb:'そのまま走る',fn:()=>{R.ran=true;R.wet=true;},next:[L('走った。',0.8,'dim'),L('髪が終わった。',1.0)]});
+      st.push({choices:ch});
+    }
+  }
+  if(S.breakfast==='conv'){
+    st.push({clear:true,w:'コンビニ',line:'おにぎりとコーヒー。',d:0.9,fn:()=>{R.pre+=180;}});
+    st.push(L('レジが混んでいた。 +3分',1.0,'dim'));
+  } else if(!S.breakfast){
+    st.push({clear:true,w:'通勤路',line:'腹が減った。',d:0.9});
+    st.push({line:'コンビニ。',d:0.5,cls:'dim',choices:[
+      {lb:'寄る +2分',fn:()=>{R.pre+=120;S.breakfast='convLate';},next:[L('パンをひとつ。 +2分',1.0,'dim')]},
+      {lb:'無視する',fn:()=>{},next:[L('通り過ぎた。',0.9,'dim')]}
+    ]});
+  }
+  st.push({fn:()=>{ SQ.steps.splice(SQ.i,0,...stationScript(R)); },d:0});
+  playScene(st,null);
+}
+
+function stationScript(R){
+  const d=S.day, st=[];
+  const at=()=>R.leave+R.pre+d.commute+R.sta;
+  st.push({clear:true,w:'駅',tm:R.leave+R.pre+d.commute,line:'改札。',d:0.85,sfx:'train'});
+  if(!has('phone')){
+    st.push(L('定期を出す。',0.9,'dim'));
+    st.push(L('ポケットを探す。',1.0));
+    st.push(L('……スマホがない。',1.35));
+    st.push(L('定期は、スマホの中。',1.1,'dim'));
+    if(!has('wallet')){
+      st.push({clear:true,line:'財布もない。',d:1.3});
+      st.push(L('',0.5));
+      st.push({line:'本日の出社は困難です',d:1.6,cls:'big',sfx:'bad',
+        fn:()=>{ endScene(()=>showOver('出社困難','スマホなし。財布なし。<br>改札は開かない。')); }});
+      return st;
+    }
+    st.push({line:'切符を買う。 +9分',d:1.2,cls:'dim',fn:()=>{R.sta+=540;}});
+  } else if(!has('wallet')){
+    st.push(L('改札を抜ける。',0.8,'dim'));
+    st.push(L('財布がない。',1.1));
+    st.push(L('……まあ、スマホがある。',1.1,'dim'));
+  }
+  if(d.train&&!has('ticket')){
+    st.push({clear:true,line:'新幹線のチケットがない。',d:1.2});
+    st.push({line:'券売機。指定席は取り直し。',d:1.0,cls:'dim'});
+    st.push({line:'¥14,720　+12分',d:1.25,fn:()=>{R.sta+=720;}});
+  }
+  st.push({fn:()=>{ SQ.steps.splice(SQ.i,0,...arriveScript(R)); },d:0});
+  return st;
+}
+
+function arriveScript(R){
+  const d=S.day, st=[];
+  const board=R.leave+R.pre+d.commute+R.sta;
+  if(d.train){
+    if(board<=d.train){
+      st.push({clear:true,w:'ホーム',tm:d.train,line:'滑り込んだ。',d:1.0,cls:'ok',sfx:'train'});
+      R.arrive=d.train+d.trainRide;
+    }else{
+      st.push({clear:true,w:'ホーム',tm:board,line:'ドアが閉まる。',d:1.0,sfx:'train'});
+      st.push(L('目の前で行った。',1.2));
+      st.push(L('次は '+clockStr(d.nextTrain)+'。',1.2,'dim'));
+      R.missTrain=true; R.arrive=d.nextTrain+d.trainRide;
+    }
+  } else {
+    R.arrive=board;
+  }
+  st.push({clear:true,w:d.train?'大阪':'会社',line:'着いた。',d:0.8,tm:R.arrive});
+  if(!has('idcard')){
+    st.push(L('社員証がない。',1.1));
+    st.push({line:'入館できない。受付。 +7分',d:1.2,cls:'dim',fn:()=>{}});
+    R.arrive+=420;
+    st.push({fn:()=>{ el.scT.textContent=clockStr(R.arrive); },d:0.6});
+  }
+  st.push({fn:()=>{
+    R.late=Math.max(0,R.arrive-d.work);
+    SQ.steps.splice(SQ.i,0,...afterScript(R));
+  },d:0});
+  return st;
+}
+
+function afterScript(R){
+  const d=S.day, st=[], need=(k)=>d.need.indexOf(k)>=0;
+  if(need('pc')&&!has('pc')){
+    st.push({clear:true,w:'席',line:'PCがない。',d:1.2,sfx:'bad'});
+    st.push(L('今日は、何もできない。',1.3,'dim'));
+  }
+  if(need('docs')&&!has('docs')){
+    st.push({clear:true,w:'10:00　会議室',line:'資料、なし。',d:1.2});
+    st.push(L('口頭で説明した。',1.1,'dim'));
+    st.push(L('伝わってはいた。',1.1,'dim'));
+  }
+  if(need('adapter')&&!has('adapter')&&has('pc')){
+    st.push({clear:true,w:'14:40',line:'バッテリー 3%',d:1.3,cls:'big',sfx:'notify'});
+    st.push(L('ACアダプターは、',1.0,'dim'));
+    st.push(L('部屋のコンセント。',1.3));
+  }
+  if(need('umbrella')&&!has('umbrella')&&!R.bought){
+    st.push({clear:true,w:'夕方',line:'雨は止まなかった。',d:1.1,cls:'dim'});
+  }
+  if(!has('earphone')&&S.dayIdx===2){
+    st.push({clear:true,w:'帰りの電車',line:'イヤホンがない。',d:0.9,cls:'dim'});
+    st.push(L('ただ座っていた。',1.0,'dim'));
+  }
+  st.push({fn:()=>{ endScene(()=>showResult(R)); },d:0});
+  return st;
+}
+
+/* ---------- 評価 ---------- */
+function gradeOf(v){ return v>=88?'A':v>=70?'B':v>=52?'C':v>=32?'D':'E'; }
+function gcell(v){ const gr=gradeOf(v); return '<span class="g'+gr+'">'+gr+'</span>'; }
+function scores(R){
+  const D=S.done;
+  let look=0;
+  if(D.dress) look+=45;
+  if(D.face) look+=24; if(D.teeth) look+=18; if(D.hair) look+=18; if(D.shower) look+=35;
+  if(!D.dress) look=Math.min(look,8);
+  if(R.wet) look=Math.max(0,look-30);
+  look=Math.min(100,look/1.4);
+  let food= S.breakfast==='cook'?100 : S.breakfast==='bread'?52 : S.breakfast==='conv'?70 :
+            S.breakfast==='convLate'?44 : 6;
+  if(D.coffee) food+=14;
+  if(!has('wallet')&&food<60) food=Math.max(2,food-20);
+  food=Math.min(100,food);
+  const need=S.day.need, got=need.filter(k=>has(k)).length;
+  let work=need.length?got/need.length*100:100;
+  if(need.indexOf('pc')>=0&&!has('pc')) work=Math.min(work,26);
+  let life=0;
+  if(D.futon) life+=35; if(D.trash) life+=45; if(D.alarm) life+=10; if(has('key')) life+=10;
+  if(D.nidone) life=Math.max(0,life-10);
+  return {look:look,food:food,work:work,life:life};
+}
+function missingList(){ return S.day.need.filter(k=>!has(k)).map(k=>ITEMS[k].n); }
+
+function comment(R,sc){
+  const miss=S.day.need.filter(k=>!has(k));
+  const L1=[];
+  if(R.late>0) L1.push('遅刻しました。');
+  else L1.push('間に合いました。');
+  if(R.missTrain) L1.push('次の便に乗りました。');
+  if(miss.indexOf('pc')>=0) L1.push('本日の業務は困難です。');
+  else if(miss.indexOf('adapter')>=0) L1.push('PCは午後までです。');
+  else if(miss.indexOf('docs')>=0) L1.push('資料は次回でお願いします。');
+  else if(miss.indexOf('umbrella')>=0&&!R.bought) L1.push('傘は買ってください。');
+  else if(miss.indexOf('idcard')>=0) L1.push('社員証は明日必ず。');
+  else if(sc.food<30) L1.push(['昼まで、まだ長いです。','腹の音が鳴っていました。'][S.dayIdx%2]);
+  else if(sc.look<40) L1.push(['午後、来客があります。','髪は、直りませんでした。'][S.dayIdx%2]);
+  else if(sc.life<30) L1.push(['ゴミは来週です。','布団は、そのままです。','部屋は、そのままです。'][S.dayIdx%3]);
+  else if(R.ran) L1.push('乾くまで、少しかかりました。');
+  else L1.push('特に問題はありません。');
+  return L1.filter(x=>x).join('<br>');
+}
+
+function showResult(R){
+  const d=S.day, sc=scores(R);
+  allLoopsStop(); S.rainFx=false;
+  if(d.final&&S.freed){ showEnding(R,sc); return; }
+  const miss=missingList();
+  const rows=[
+    ['出社', clockStr(R.arrive)],
+    ['遅刻', R.late>0?('+'+Math.round(R.late/60)+'分'):'なし'],
+    ['忘れ物', miss.length?miss.join('　'):'なし'],
+    ['朝食', S.breakfast==='cook'?'作った':S.breakfast==='bread'?'パン':
+             S.breakfast==='conv'?'コンビニ':S.breakfast==='convLate'?'コンビニ':'なし'],
+    ['身だしなみ', gcell(sc.look)],
+    ['空腹', gcell(sc.food)],
+    ['業務準備', gcell(sc.work)],
+    ['生活', gcell(sc.life)]
+  ];
+  el.resB.innerHTML=rows.map(r=>'<tr><td class="k">'+r[0]+'</td><td class="v">'+r[1]+'</td></tr>').join('');
+  el.resC.innerHTML=comment(R,sc);
+  el.resBtns.innerHTML='';
+  const late=R.late>0;
+  const b=document.createElement('button'); b.className='btn';
+  b.textContent=late?'RETRY':(S.dayIdx>=DAYS.length-1?'FINISH':'NEXT DAY');
+  b.addEventListener('click',(e)=>{ e.stopPropagation(); sfx('ui');
+    el.res.classList.add('hide');
+    if(late){ startDay(S.dayIdx); return; }
+    if(R.lockedOut){ nightScene(); return; }
+    startDay(S.dayIdx+1);
+  });
+  el.resBtns.appendChild(b);
+  if(!late){ const r=document.createElement('button'); r.className='btn sub'; r.textContent='RETRY';
+    r.addEventListener('click',(e)=>{ e.stopPropagation(); sfx('ui'); el.res.classList.add('hide'); startDay(S.dayIdx); });
+    el.resBtns.appendChild(r); }
+  el.res.classList.remove('hide');
+  sfx(R.late>0?'bad':'ok');
+}
+
+function nightScene(){
+  fadeTo(1,()=>{
+    playScene([
+      {clear:true,w:'',tm:null,line:'',d:0.9},
+      {w:'23:18　自宅前',line:'ポケットを探す。',d:1.3},
+      L('鞄の中も見る。',1.2,'dim'),
+      L('……鍵。',1.5),
+      L('',0.7),
+      {line:'GAME OVER',d:1.5,cls:'big',sfx:'bad'}
+    ],()=>showOver('GAME OVER','23:18　玄関前。<br>鍵は、部屋の中。<br><br>朝、5秒で取れました。'));
+    fadeTo(0);
+  });
+}
+function showOver(big,lines){
+  audioSilence(); hideHud(); S.rainFx=false;
+  el.ovBig.textContent=big; el.ovL.innerHTML=lines;
+  el.over.classList.remove('hide');
+}
+el.ovRetry.addEventListener('click',(e)=>{ e.stopPropagation(); sfx('ui');
+  el.over.classList.add('hide'); startDay(S.dayIdx); });
+
+/* ---------- DAY6 ---------- */
+function callOffice(){
+  S.freed=true;
+  audioSilence();
+  hideHud(); closePanel();
+  playScene([
+    {clear:true,w:'スマホ',tm:S.clock,line:'申し訳ありません。',d:1.0},
+    L('寝坊しました。遅れます。',1.2),
+    L('送信。',1.1,'dim'),
+    L('',1.2),
+    {line:'遅刻確定',d:2.0,cls:'big',sfx:'send'}
+  ],()=>{
+    showHud(); S.running=true;
+    el.phone.classList.remove('alert');
+    loopStart('room',{type:'lowpass',freq:520,vol:0.035});
+    setTimeout(()=>sfx('bird'),1800); setTimeout(()=>sfx('bird'),5200);
+    toast('急ぐ理由が、なくなった');
+    if(S.place) openPanel(PLACE(S.place));
+  });
+}
+function showEnding(R,sc){
+  const miss=missingList();
+  const steps=[
+    {clear:true,w:'',tm:null,line:'',d:0.8},
+    L('遅刻した。',1.8)
+  ];
+  if(!miss.length) steps.push(L('でも全部持った。',2.0,'ok'));
+  else if(miss.length===1) steps.push(L('そのうえ、'+ITEMS[S.day.need.filter(k=>!has(k))[0]].n+'を忘れた。',2.0));
+  else steps.push(L('そのうえ、いくつか忘れた。',2.0));
+  steps.push(L('',1.0));
+  playScene(steps,()=>{
+    fadeTo(1,()=>{
+      const rows=[
+        ['出社', clockStr(R.arrive)],
+        ['遅刻', '連絡済み'],
+        ['忘れ物', miss.length?miss.join('　'):'なし'],
+        ['朝食', S.breakfast==='cook'?'作った':S.breakfast==='bread'?'パン':S.breakfast?'コンビニ':'なし'],
+        ['身だしなみ', gcell(sc.look)],
+        ['空腹', gcell(sc.food)],
+        ['業務準備', gcell(sc.work)],
+        ['生活', gcell(sc.life)]
+      ];
+      el.resB.innerHTML=rows.map(r=>'<tr><td class="k">'+r[0]+'</td><td class="v">'+r[1]+'</td></tr>').join('');
+      el.resC.innerHTML=miss.length?'遅刻しました。<br>忘れ物もありました。':'遅刻しました。<br>それだけです。';
+      el.resBtns.innerHTML='';
+      const b=document.createElement('button'); b.className='btn'; b.textContent='TITLE';
+      b.addEventListener('click',(e)=>{ e.stopPropagation(); sfx('ui'); el.res.classList.add('hide'); toTitle(); });
+      el.resBtns.appendChild(b);
+      const r2=document.createElement('button'); r2.className='btn sub'; r2.textContent='RETRY';
+      r2.addEventListener('click',(e)=>{ e.stopPropagation(); sfx('ui'); el.res.classList.add('hide'); startDay(S.dayIdx); });
+      el.resBtns.appendChild(r2);
+      el.res.classList.remove('hide');
+      fadeTo(0);
+    });
+  });
+}
+function fadeTo(v,then){
+  el.fade.classList.toggle('on',!!v);
+  if(then) setTimeout(then,520);
+}
+
+/* ---------- flow ---------- */
+function startDay(i){
+  if(i>=DAYS.length){ toTitle(); return; }
+  audioSilence(); S.rainFx=false; fadeTo(0);
+  [el.res,el.over,el.scene,el.title,el.act,el.panel].forEach(e=>e.classList.add('hide'));
+  setupDay(i);
+  const d=S.day;
+  S.mode='day'; S.running=false; S.place='bed';
+  el.brD.textContent='DAY '+d.no;
+  el.brT.textContent=d.title||'……';
+  el.brL.innerHTML=d.brief.map(x=>'<div>'+x+'</div>').join('')
+    +'<div style="margin-top:1em;opacity:.55;font-size:.85em">起床 '+clockStr(d.wake)
+    +'　/　'+(d.train?('新幹線 '+clockStr(d.train)+'　/　駅まで '+minStr(d.commute))
+                    :('始業 '+clockStr(d.work)+'　/　通勤 '+minStr(d.commute)))+'</div>';
+  el.brief.classList.remove('hide');
+  hideHud();
+  ac(); alarmStart();
+}
+el.brief.addEventListener('click',(e)=>{ e.stopPropagation(); if(S.mode!=='day'||S.running) return;
+  el.brief.classList.add('hide'); beginPlay(); });
+function beginPlay(){
+  S.running=true; showHud(); el.spots.classList.remove('hide');
+  el.phone.classList.add('hide');
+  bgmStart(); tickStart(); alarmStart();
+  openPanel(PLACE('bed'));
+  if(S.dayIdx===0) toast('場所を押す → 行動を選ぶ');
+  urgency();
+}
+function toTitle(){
+  audioSilence(); S.rainFx=false; S.mode='title'; S.running=false;
+  hideHud(); [el.res,el.over,el.scene,el.brief].forEach(e=>e.classList.add('hide'));
+  el.title.classList.remove('hide'); el.spots.classList.add('hide');
+}
+el.title.addEventListener('pointerdown',()=>{ ac(); alarmStart(); });
+el.start.addEventListener('click',(e)=>{ e.stopPropagation(); ac(); sfx('ui'); startDay(0); });
+
+window.NEBOU={S:S,DAYS:DAYS,ITEMS:ITEMS,ACTS:ACTS,start:startDay};
+el.spots.classList.add('hide');
+el.tiC.textContent='8:17';
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
